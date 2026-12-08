@@ -25,71 +25,97 @@ public class Game {
     }
 
     public void play() {
-        // TODO: Run the main game loop until a player wins.
-        // 1. If there are fewer than 2 players, print "Cannot start game. At least 2 players are required." and return.
-        // 2. Set status to RUNNING and print "Game started!".
-        // 3. While the status is RUNNING: take the next player from the front of the queue and call takeTurn on them.
-        // 4. If the game is still RUNNING after the turn, put that player back at the end of the queue.
-        // 5. After the loop, print "Game Finished!".
-        // 6. If there is a winner, print "The winner is <name>!".
-        if(players.size()<2){
+        if (players.size() < 2) {
             System.out.println("Cannot start game. At least 2 players are required.");
             return;
         }
-        this.status=GameStatus.RUNNING;
-        System.out.println("Game Started!");
-        while(this.status==GameStatus.RUNNING){
-            Player curPlayer=players.poll();
-            takeTurn(curPlayer);
-            if(this.status==GameStatus.RUNNING){
-                players.offer(curPlayer);
+
+        this.status = GameStatus.RUNNING;
+        System.out.println("Game started!");
+
+        while (status == GameStatus.RUNNING) {
+            Player currentPlayer = players.poll();
+            takeTurn(currentPlayer);
+
+            if (status == GameStatus.RUNNING) {
+                players.add(currentPlayer);
             }
         }
+
         System.out.println("Game Finished!");
-        if(winner!=null){
-            System.out.println("The winner is "+winner.getName());
+        if (winner != null) {
+            System.out.printf("The winner is %s!%n", winner.getName());
         }
     }
 
     private void takeTurn(Player player) {
-        // TODO: Play one turn for the given player and print the result.
-        // 1. Roll the dice. Print a blank line then "<name>'s turn. Rolled a <roll>.".
-        // 2. Compute nextPosition = current position + roll.
-        // 3. If nextPosition is greater than the board size, print "Oops, <name> needs to land exactly on <size>. Turn skipped." and return.
-        // 4. If nextPosition equals the board size, move the player there, set them as winner, set status to FINISHED, print "Hooray! <name> reached the final square <size> and won!" and return.
-        // 5. Otherwise ask the board for the final position after snakes and ladders.
-        // 6. If the final position is higher than nextPosition, print "Wow! <name> found a ladder at <nextPosition> and climbed to <finalPosition>.".
-        // 7. If it is lower, print "Oh no! <name> was bitten by a snake at <nextPosition> and slid down to <finalPosition>.".
-        // 8. Otherwise print "<name> moved from <currentPosition> to <finalPosition>.".
-        // 9. Move the player to the final position.
-        // 10. If the roll was 6, print "<name> rolled a 6 and gets another turn!" and take another turn for the same player.
-        int diceNum= dice.roll();
-        System.out.println("\n");
-        System.out.println(player.getName()+"'s turn. Rolled a "+diceNum);
-        int nextPosition= player.getPosition() + diceNum;
-        if(nextPosition > board.getSize()){
-            System.out.println("Oops, "+player.getName()+" needs to land exactly on "+board.getSize()+". Turn skipped.");
+        takeTurn(player, 0, player.getPosition());
+    }
+
+    private void takeTurn(Player player, int consecutiveSixes, int turnStartPosition) {
+        int roll = dice.roll();
+        System.out.printf("%n%s's turn. Rolled a %d.%n", player.getName(), roll);
+
+        // Three 6s in a row forfeits the whole turn
+        if (roll == 6 && consecutiveSixes == 2) {
+            player.setPosition(turnStartPosition);
+            System.out.printf(
+                    "%s rolled three 6s in a row. Turn forfeited, back to %d.%n",
+                    player.getName(), turnStartPosition
+            );
             return;
         }
-        if(nextPosition== board.getSize()){
+
+        int currentPosition = player.getPosition();
+        int nextPosition = currentPosition + roll;
+
+        // Check if overshooting the board
+        if (nextPosition > board.getSize()) {
+            System.out.printf(
+                    "Oops, %s needs to land exactly on %d. Turn skipped.%n",
+                    player.getName(), board.getSize()
+            );
+            return;
+        }
+
+        // Check for win
+        if (nextPosition == board.getSize()) {
             player.setPosition(nextPosition);
-            this.winner=player;
-            this.status=GameStatus.FINISHED;
-            System.out.println("Hooray! "+player.getName()+" reached the final square "+board.getSize()+" and won!");
+            this.winner = player;
+            this.status = GameStatus.FINISHED;
+            System.out.printf(
+                    "Hooray! %s reached the final square %d and won!%n",
+                    player.getName(), board.getSize()
+            );
             return;
         }
-        int finalPosition= board.getFinalPosition(nextPosition);
-        if(finalPosition > nextPosition) {
-            System.out.println("Wow! " + player.getName() + " found a ladder at " + nextPosition + " and climbed to " + finalPosition + ".");
-        } else if(finalPosition < nextPosition){
-            System.out.println("Oh no! " + player.getName() + " was bitten by a snake at " + nextPosition + " and slid down to " + finalPosition + ".");
+
+        // Apply snake or ladder if present
+        int finalPosition = board.getFinalPosition(nextPosition);
+
+        if (finalPosition > nextPosition) {
+            System.out.printf(
+                    "Wow! %s found a ladder at %d and climbed to %d.%n",
+                    player.getName(), nextPosition, finalPosition
+            );
+        } else if (finalPosition < nextPosition) {
+            System.out.printf(
+                    "Oh no! %s was bitten by a snake at %d and slid down to %d.%n",
+                    player.getName(), nextPosition, finalPosition
+            );
         } else {
-            System.out.println(player.getName() + " moved from " + player.getPosition() + " to " + finalPosition + ".");
+            System.out.printf(
+                    "%s moved from %d to %d.%n",
+                    player.getName(), currentPosition, finalPosition
+            );
         }
+
         player.setPosition(finalPosition);
-        if(diceNum==6){
-            System.out.println(player.getName() + " rolled a 6 and gets another turn!");
-            takeTurn(player);
+
+        // Extra turn for rolling 6
+        if (roll == 6) {
+            System.out.printf("%s rolled a 6 and gets another turn!%n", player.getName());
+            takeTurn(player, consecutiveSixes + 1, turnStartPosition);
         }
     }
 
